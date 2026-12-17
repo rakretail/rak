@@ -13,7 +13,29 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script>
     // Showroom installation — one template, these values differ per showroom. Data stays under stores/{id}/
-    window.CFG = {"id": "rak", "name": "RAK Showroom", "team": "RAK SHOWROOM", "boss": "M. Mahmoud", "report": "rak", "lat": 25.6802204, "lon": 55.781263, "radius": 2.0, "features": {"logDelete": false, "logSearch": false, "csv": false, "sectionNav": false, "studio": false, "calendar": false, "records": false}, "idleH": 7, "link": {"id": "otl", "name": "RAK Outlet Showroom", "url": "otl.html", "idleH": 10}};
+    // Paired showrooms: one manager runs both. This page is the HOME showroom; a manager of both can open the
+    // other showroom on this same page (same site, same sign-in) with the RAK | RAK Outlet switch in the top bar.
+    window.PAIR = { home: "rak", key: "pairView_" + "rak", stores: {"rak": {"id": "rak", "name": "RAK Showroom", "short": "RAK", "team": "RAK SHOWROOM", "boss": "M. Mahmoud", "report": "rak", "lat": 25.6802204, "lon": 55.781263, "radius": 2.0, "features": {"logDelete": false, "logSearch": false, "csv": false, "sectionNav": false, "studio": false, "calendar": false, "records": false}, "idleH": 7, "link": {"id": "otl", "name": "RAK Outlet Showroom", "url": "otl.html", "idleH": 10}}, "otl": {"id": "otl", "name": "RAK Outlet Showroom", "short": "RAK Outlet", "team": "RAK OUTLET SHOWROOM", "boss": "M. Mahmoud", "report": "otl", "lat": 25.6825374, "lon": 55.7833889, "radius": 2.0, "features": {"logDelete": false, "logSearch": false, "csv": false, "sectionNav": false, "studio": false, "calendar": false, "records": false}, "idleH": 10, "link": {"id": "rak", "name": "RAK Showroom", "url": "rak.html", "idleH": 7}}} };
+    (function () {
+        const P = window.PAIR, home = P.home, other = P.stores[home].link.id, ls = window.localStorage;
+        let view = home;
+        try {
+            const want = ls.getItem(P.key), hx = ls.getItem(home + "_auth_exec"), hr = ls.getItem(home + "_auth_role");
+            if (want === other && hx && hr === "manager") {
+                view = other;
+                // carry the home sign-in across unless this manager already has a session for the other showroom
+                const k = other + "_auth_";
+                if (ls.getItem(k + "exec") !== hx || ls.getItem(k + "role") !== "manager") {
+                    ls.setItem(k + "exec", hx); ls.setItem(k + "pin", ls.getItem(home + "_auth_pin") || ""); ls.setItem(k + "role", "manager");
+                }
+            } else if (want) ls.removeItem(P.key);
+        } catch (e) {}
+        const c = JSON.parse(JSON.stringify(P.stores[view]));
+        if (view !== home) c.link = Object.assign({}, c.link, { url: location.pathname.split("/").pop() || "./" });
+        P.view = view; P.paired = view !== home;
+        if (P.paired) document.title = document.title.split(P.stores[home].name).join(c.name);
+        window.CFG = c;
+    })();
     window.STORE_ID = CFG.id;
     window.basePath = "stores/" + CFG.id + "/";
 </script>
@@ -165,6 +187,15 @@ button.chip:hover{border-color:var(--gold)}
 .pill.user{color:var(--ink)} .pill.user i{background:var(--gold)}
 @keyframes live{50%{box-shadow:0 0 0 6px transparent}}
 .btn-tool{position:relative;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink-2);transition:all .2s var(--ease)}
+.sw-pair{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:13px;border:1px solid var(--line);background:var(--card)}
+.sw-pair[hidden]{display:none!important}
+.sw-pair button{position:relative;height:32px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--ink-2);font:inherit;font-size:.72rem;font-weight:800;letter-spacing:.02em;cursor:pointer;white-space:nowrap;transition:all .2s var(--ease)}
+.sw-pair button.on{background:linear-gradient(135deg,#1A2F52,#0E1A2E);color:#F3ECDD;box-shadow:0 4px 12px -6px rgba(14,26,46,.7);cursor:default}
+.sw-pair button:not(.on):hover{background:rgba(201,169,110,.16);color:var(--ink)}
+body.dark .sw-pair button.on{background:linear-gradient(135deg,#E6CD9C,#C9A96E);color:#1B140A}
+#pairBusy{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(8,15,28,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#F3ECDD;font-weight:700;font-size:1rem}
+#pairBusy span{padding:16px 22px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(230,205,156,.3)}
+@media (max-width:700px){.sw-pair button{padding:0 9px;font-size:.66rem;height:30px}}
 .btn-tool:hover{border-color:var(--line-2);transform:translateY(-1px);box-shadow:var(--shadow-1)}
 .btn-tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .bdg{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-size:.62rem;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg)}
@@ -1796,7 +1827,10 @@ body::before{background:radial-gradient(1100px 520px at 100% -12%,rgba(205,176,1
           <span class="pill" id="connPill" title="Connection"><i></i><span>Connecting…</span></span>
           <button type="button" class="pill gps" id="gpsChip" title="Tap to check your location"><i></i><span>Location</span></button>
           <span class="pill user" id="currentUserChip" hidden><i></i><span id="currentUserName">—</span></span>
-          <a class="btn-tool sw-store" id="storeSwitch" hidden href="otl.html" onclick="switchStore(event)" title="Switch to RAK Outlet Showroom" style="width:auto;padding:0 12px;gap:6px;text-decoration:none;font-weight:800;font-size:.72rem;display:inline-flex;align-items:center">⇄ <span class="sw-lbl">RAK Outlet</span><span class="bdg" id="swBadge" hidden>0</span></a>
+          <span class="sw-pair" id="storeSwitch" hidden role="group" aria-label="Showroom"></span>
+          <script>(function(){const P=window.PAIR,cur=CFG.id,el=document.getElementById("storeSwitch");
+            el.innerHTML=Object.keys(P.stores).map(id=>{const st=P.stores[id],on=id===cur;
+              return `<button type="button" class="${on?"on":""}" aria-pressed="${on}" ${on?"":`onclick="switchStore(event)" title="Show ${st.name} on this page"`}>${st.short}${on?"":'<span class="bdg" id="swBadge" hidden>0</span>'}</button>`}).join("");})();</script>
           <button class="btn-tool" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" onclick="toggleNotif()"><svg><use href="#i-bell"/></svg><span class="bdg" id="bellBadge" hidden>0</span></button>
           <button class="btn-tool hide-sm" type="button" title="Full screen" aria-label="Full screen" onclick="toggleFullScreen()"><svg><use href="#i-full"/></svg></button>
           <button class="btn-tool" type="button" title="Light / dark" aria-label="Light or dark theme" onclick="toggleDark()"><svg><use href="#i-moon"/></svg></button>
@@ -7561,6 +7595,67 @@ function dutyGate(name, retry) {
         draw(); return true;
     }
     const boot = setInterval(() => { if (listen()) { clearInterval(boot); setInterval(listen, 60000); } }, 500);
+})();
+</script>
+<script id="pair-view-js">
+/* ================================================================
+   Paired showrooms — a manager of both showrooms works on either one from this page.
+   Showroom-wise, never mixed: the page runs completely as the chosen showroom
+   (its data, dashboard, analysis, reports, Manager Hub, alerts), exactly as its own page would.
+   Executives are unaffected and only ever see this page's own showroom.
+   ================================================================ */
+(function () {
+    const P = window.PAIR, ls = window.localStorage;
+    const busy = name => { const d = document.createElement("div"); d.id = "pairBusy"; d.innerHTML = `<span>Opening ${esc(name)}…</span>`; document.body.appendChild(d); };
+    // switch = remember the choice and reload this same page as the other showroom (no second sign-in)
+    switchStore = async function (ev) {
+        if (ev) ev.preventDefault();
+        if (!isManager() || !LINK) return;
+        const me = getCurrentExec(), pin = getCurrentPin(), target = LINK.id;
+        try {
+            if (target === P.home) ls.removeItem(P.key);
+            else {
+                const s = await window.dbGet(LR("managers/" + me));
+                if (!s.exists()) { toast(`${me} is not a manager at ${LINK.name}.`, 3500); return; }
+                ls.setItem(P.key, target);
+                const k = target + "_auth_";
+                if (ls.getItem(k + "exec") !== me || ls.getItem(k + "role") !== "manager") { ls.setItem(k + "exec", me); ls.setItem(k + "pin", pin); ls.setItem(k + "role", "manager"); }
+            }
+        } catch (e) { toast("Couldn't switch showroom. Check the connection.", 3500); return; }
+        busy(LINK.name); setTimeout(() => location.reload(), 60);
+    };
+    if (!P.paired) return;
+
+    /* ---- this page is running as the other showroom ---- */
+    const H = P.stores[P.home], O = P.stores[P.view];
+    const SR = (st, p) => window.dbRef(window.db, "stores/" + st + "/" + p);
+    // signed in at the home showroom and listed as a manager here = the same access as a manager of this showroom
+    validateCachedSession = async function (name, pin) {
+        try {
+            if (getCurrentRole() !== "manager" || !name || !pin) return false;
+            if (!(await window.dbGet(SR(O.id, "managers/" + name))).exists()) return false;
+            const ok = async st => { const [v, p] = await Promise.all([window.dbGet(SR(st, "validPins/" + pin)), window.dbGet(SR(st, "managers/" + name + "/pin"))]);
+                return v.exists() && v.val() === true && p.exists() && p.val() === pin; };
+            return (await ok(O.id)) || (await ok(H.id));
+        } catch (e) { return false; }
+    };
+    // never show a PIN screen for the other showroom: go back to this page's own showroom instead
+    const _showPin = showPinOverlay;
+    showPinOverlay = function () {
+        try { ls.removeItem(P.key); } catch (e) {}
+        if (window.__pairBack) return _showPin(); window.__pairBack = true;
+        busy(H.name); setTimeout(() => location.reload(), 60);
+    };
+    // log out of both showrooms on this device
+    logout = function () {
+        if (!confirm("Log out of this device?")) return;
+        try { [O.id, H.id].forEach(id => ["exec", "pin", "role"].forEach(x => ls.removeItem(id + "_auth_" + x))); ls.removeItem(P.key); } catch (e) {}
+        location.reload();
+    };
+    // names printed in the page itself
+    const swap = el => { if (el && el.textContent.includes(H.name)) el.textContent = el.textContent.split(H.name).join(O.name); };
+    ["#pinStoreTag", "#pinOverlay .sub", ".bc-appn", "#sideStore", "#pageSub", ".tb-store b", ".adm-title small"].forEach(q => document.querySelectorAll(q).forEach(swap));
+    document.body.classList.add("pair-view");
 })();
 </script>
 </body>
